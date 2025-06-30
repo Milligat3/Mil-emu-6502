@@ -1,5 +1,5 @@
 *.s
 *.asm
 *.a65
-*.bin
+/examples/*.bin
 *.exe
