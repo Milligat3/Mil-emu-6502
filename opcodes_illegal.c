@@ -1,46 +1,51 @@
+#include "memory.h"
+#include "6502cpu.h"
+#include "opcodes_internal.h"
+#include "opcodes.h"
+
 // Illegal opcodes
 
 // Illegal NOPs
-void op_1A(void) // NOP impl, will assign to 3A 5A, 7A, DA and FA
+static void op_1A(void) // NOP impl, will assign to 3A 5A, 7A, DA and FA
 {
 	// Still nothing, 'kay?
 	return; 
 }
 
-void op_80(void) // NOP imm, will assign to 82 89 C2 and E2
+static void op_80(void) // NOP imm, will assign to 82 89 C2 and E2
 {
 	cpu.PC++;
 }
 
-void op_04(void) // NOP zpg 44 and 64 too
+static void op_04(void) // NOP zpg 44 and 64 too
 {
 	cpu.PC++;
 }
 
-void op_14(void) // NOP zpg, X 34 54 74 D4 F4
+static void op_14(void) // NOP zpg, X 34 54 74 D4 F4
 {
 	cpu.PC++;
 }
 
-void op_0C(void) // NOP abs 
+static void op_0C(void) // NOP abs 
 {
 	addr_abs();
 }
 
-void op_1C(void) // NOP abs, X 3C 5C 7C DC FC
+static void op_1C(void) // NOP abs, X 3C 5C 7C DC FC
 {
 	addr_abs_ind(cpu.X);
 }
 
 // JAM, HLT, KIL - whatever
-void op_JAM(void) // universal jam
+static void op_JAM(void) // universal jam
 {
 	cpu.PC--;
 	cpu.I = 0;
 } 
 // opcodes are 02 12 22 32 42 52 62 72 92 B2 D2 F2
 
-void op_4B(void) // ALR (ASR) imm
+static void op_4B(void) // ALR (ASR) imm
 {
 	cpu.A = cpu.A & read_mem(cpu.PC++);
 	cpu.C = cpu.A & 0x1;
@@ -48,20 +53,20 @@ void op_4B(void) // ALR (ASR) imm
 	set_NZ_flags(cpu.A);
 }
 
-void op_0B(void) // ANC imm 2B too
+static void op_0B(void) // ANC imm 2B too
 {
 	cpu.A = cpu.A & read_mem(cpu.PC++);
 	cpu.C = cpu.A >> 7;
 	set_NZ_flags(cpu.A);
 }
 
-void op_8B(void) // ANE imm - the most unstable operation. DO NOT USE
+static void op_8B(void) // ANE imm - the most unstable operation. DO NOT USE
 {
 	cpu.A = (cpu.A | 0xEE) & cpu.X & read_mem(cpu.PC++);
 	set_NZ_flags(cpu.A);
 }
 
-void op_6B(void) // ARRgh!
+static void op_6B(void) // ARRgh!
 {
 	cpu.A = cpu.A & read_mem(cpu.PC++);
 	uint8_t new_carry = cpu.A & 0x1;
@@ -74,7 +79,7 @@ void op_6B(void) // ARRgh!
 
 // DCP family
 
-void dcp_exec(uint16_t addr)
+static void dcp_exec(uint16_t addr)
 {
 	uint16_t result = read_mem(addr) - 1;
 	write_mem(addr, (uint8_t) result);
@@ -84,43 +89,43 @@ void dcp_exec(uint16_t addr)
 	cpu.C = (res16 <= 0xFF);
 }
 
-void op_C7(void) // DCP zpg
+static void op_C7(void) // DCP zpg
 {
 	uint16_t addr = read_mem(cpu.PC++);
 	dcp_exec(addr);	
 }
 
-void op_D7(void) // DCP zpg, X
+static void op_D7(void) // DCP zpg, X
 {
 	uint16_t addr = (read_mem(cpu.PC++) + cpu.X) & 0xFF;
 	dcp_exec(addr);
 }
 
-void op_CF(void) // DCP abs
+static void op_CF(void) // DCP abs
 {
 	uint16_t addr = addr_abs();
 	dcp_exec(addr);
 }
 
-void op_DF(void) // DCP abs, X
+static void op_DF(void) // DCP abs, X
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.X);
 	dcp_exec(addr);
 }
 
-void op_DB(void) // DCP abs, Y
+static void op_DB(void) // DCP abs, Y
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.Y);
 	dcp_exec(addr);
 }
 
-void op_C3(void) // DCP (ind, X)
+static void op_C3(void) // DCP (ind, X)
 {
 	uint16_t addr = addr_indexed_indirect();
 	dcp_exec(addr);
 }
 
-void op_D3(void) // DCP (ind), Y
+static void op_D3(void) // DCP (ind), Y
 {
 	uint16_t addr = addr_indirect_indexed_penless();
 	dcp_exec(addr);
@@ -128,7 +133,7 @@ void op_D3(void) // DCP (ind), Y
 
 // ISB family
 
-void isb_exec(uint16_t addr)
+static void isb_exec(uint16_t addr)
 {
 	uint8_t res = read_mem(addr) + 1;
 	set_NZ_flags(res);
@@ -165,49 +170,49 @@ void isb_exec(uint16_t addr)
 	}
 }
 
-void op_E7(void) // ISB zpg
+static void op_E7(void) // ISB zpg
 {
 	uint16_t addr = read_mem(cpu.PC++);
 	isb_exec(addr);	
 }
 
-void op_F7(void) // ISB zpg, X
+static void op_F7(void) // ISB zpg, X
 {
 	uint16_t addr = (read_mem(cpu.PC++) + cpu.X) & 0xFF;
 	isb_exec(addr);
 }
 
-void op_EF(void) // ISB abs
+static void op_EF(void) // ISB abs
 {
 	uint16_t addr = addr_abs();
 	isb_exec(addr);
 }
 
-void op_FF(void) // ISB abs, X
+static void op_FF(void) // ISB abs, X
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.X);
 	isb_exec(addr);
 }
 
-void op_FB(void) // ISB abs, Y
+static void op_FB(void) // ISB abs, Y
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.Y);
 	isb_exec(addr);
 }
 
-void op_E3(void) // ISB (ind, X)
+static void op_E3(void) // ISB (ind, X)
 {
 	uint16_t addr = addr_indexed_indirect();
 	isb_exec(addr);
 }
 
-void op_F3(void) // ISB (ind), Y
+static void op_F3(void) // ISB (ind), Y
 {
 	uint16_t addr = addr_indirect_indexed_penless();
 	isb_exec(addr);
 }
 
-void op_BB(void) // LAS
+static void op_BB(void) // LAS
 {
 	uint16_t addr = addr_abs_ind(cpu.Y);
 	uint8_t res = read_mem(addr) & cpu.SP;
@@ -220,50 +225,50 @@ void op_BB(void) // LAS
 
 // LAX family
 
-void lax_exec(uint16_t addr)
+static void lax_exec(uint16_t addr)
 {
 	cpu.A = read_mem(addr);
 	cpu.X = cpu.A;
 	set_NZ_flags(cpu.A);
 }
 
-void op_A7(void) // LAX zpg
+static void op_A7(void) // LAX zpg
 {
 	uint16_t addr = read_mem(cpu.PC++);
 	lax_exec(addr);	
 }
 
-void op_B7(void) // LAX zpg, Y
+static void op_B7(void) // LAX zpg, Y
 {
 	uint16_t addr = (read_mem(cpu.PC++) + cpu.Y) & 0xFF;
 	lax_exec(addr);
 }
 
-void op_AF(void) // LAX abs
+static void op_AF(void) // LAX abs
 {
 	uint16_t addr = addr_abs();
 	lax_exec(addr);
 }
 
-void op_BF(void) // LAX abs, Y
+static void op_BF(void) // LAX abs, Y
 {
 	uint16_t addr = addr_abs_ind(cpu.Y);
 	lax_exec(addr);
 }
 
-void op_A3(void) // LAX (ind, X)
+static void op_A3(void) // LAX (ind, X)
 {
 	uint16_t addr = addr_indexed_indirect();
 	lax_exec(addr);
 }
 
-void op_B3(void) // LAX (ind), Y
+static void op_B3(void) // LAX (ind), Y
 {
 	uint16_t addr = addr_indirect_indexed();
 	lax_exec(addr);
 }
 
-void op_AB(void) // LXA imm
+static void op_AB(void) // LXA imm
 {
 	uint8_t operand = read_mem(cpu.PC++);
 	uint8_t result = (cpu.A | 0xEE) & operand;
@@ -274,7 +279,7 @@ void op_AB(void) // LXA imm
 
 // RLA family
 
-void rla_exec(uint16_t addr)
+static void rla_exec(uint16_t addr)
 {
 	uint8_t operand = read_mem(addr);
 	uint8_t old_carry = cpu.C;
@@ -285,43 +290,43 @@ void rla_exec(uint16_t addr)
 	set_NZ_flags(cpu.A); 
 }
 
-void op_27(void) // RLA zpg
+static void op_27(void) // RLA zpg
 {
 	uint16_t addr = read_mem(cpu.PC++);
 	rla_exec(addr);	
 }
 
-void op_37(void) // RLA zpg, X
+static void op_37(void) // RLA zpg, X
 {
 	uint16_t addr = (read_mem(cpu.PC++) + cpu.X) & 0xFF;
 	rla_exec(addr);
 }
 
-void op_2F(void) // RLA abs
+static void op_2F(void) // RLA abs
 {
 	uint16_t addr = addr_abs();
 	rla_exec(addr);
 }
 
-void op_3F(void) // RLA abs, X
+static void op_3F(void) // RLA abs, X
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.X);
 	rla_exec(addr);
 }
 
-void op_3B(void) // RLA abs, Y
+static void op_3B(void) // RLA abs, Y
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.Y);
 	rla_exec(addr);
 }
 
-void op_23(void) // RLA (ind, X)
+static void op_23(void) // RLA (ind, X)
 {
 	uint16_t addr = addr_indexed_indirect();
 	rla_exec(addr);
 }
 
-void op_33(void) // RLA (ind), Y
+static void op_33(void) // RLA (ind), Y
 {
 	uint16_t addr = addr_indirect_indexed_penless();
 	rla_exec(addr);
@@ -330,7 +335,7 @@ void op_33(void) // RLA (ind), Y
 
 // RRA family
 
-void rra_exec(uint16_t addr)
+static void rra_exec(uint16_t addr)
 {
 	uint8_t operand = read_mem(addr);
 	uint8_t old_carry = cpu.C;
@@ -371,43 +376,43 @@ void rra_exec(uint16_t addr)
 
 }
 
-void op_67(void) // RRA zpg
+static void op_67(void) // RRA zpg
 {
 	uint16_t addr = read_mem(cpu.PC++);
 	rra_exec(addr);	
 }
 
-void op_77(void) // RRA zpg, X
+static void op_77(void) // RRA zpg, X
 {
 	uint16_t addr = (read_mem(cpu.PC++) + cpu.X) & 0xFF;
 	rra_exec(addr);
 }
 
-void op_6F(void) // RRA abs
+static void op_6F(void) // RRA abs
 {
 	uint16_t addr = addr_abs();
 	rra_exec(addr);
 }
 
-void op_7F(void) // RRA abs, X
+static void op_7F(void) // RRA abs, X
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.X);
 	rra_exec(addr);
 }
 
-void op_7B(void) // RRA abs, Y
+static void op_7B(void) // RRA abs, Y
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.Y);
 	rra_exec(addr);
 }
 
-void op_63(void) // RRA (ind, X)
+static void op_63(void) // RRA (ind, X)
 {
 	uint16_t addr = addr_indexed_indirect();
 	rra_exec(addr);
 }
 
-void op_73(void) // RRA (ind), Y
+static void op_73(void) // RRA (ind), Y
 {
 	uint16_t addr = addr_indirect_indexed_penless();
 	rra_exec(addr);
@@ -415,31 +420,31 @@ void op_73(void) // RRA (ind), Y
 
 // SURPRISE BUTT SAX
 
-void sax_exec(uint16_t addr)
+static void sax_exec(uint16_t addr)
 {
 	uint8_t result = cpu.A & cpu.X;
 	write_mem(addr, result);
 }
 
-void op_87(void) // SAX zpg
+static void op_87(void) // SAX zpg
 {
 	uint16_t addr = read_mem(cpu.PC++);
 	sax_exec(addr);
 }
 
-void op_97(void) // SAX zpg, Y
+static void op_97(void) // SAX zpg, Y
 {
 	uint16_t addr = (read_mem(cpu.PC++) + cpu.Y) & 0xFF;
 	sax_exec(addr);
 }
 
-void op_8F(void) // SAX abs
+static void op_8F(void) // SAX abs
 {
 	uint16_t addr = addr_abs();
 	sax_exec(addr);
 }
 
-void op_83(void) // SAX (ind, X)
+static void op_83(void) // SAX (ind, X)
 {
 	uint16_t addr = addr_indexed_indirect();
 	sax_exec(addr);
@@ -447,7 +452,7 @@ void op_83(void) // SAX (ind, X)
 
 // SBX, he hasn't got a family
 
-void op_CB(void)
+static void op_CB(void)
 {
 	uint16_t result = (cpu.A & cpu.X) - read_mem(cpu.PC++);
 	set_NZ_flags((uint8_t) (result & 0xFF));
@@ -462,7 +467,7 @@ void sha_exec(uint16_t addr, uint8_t hi_old)
 	write_mem(addr, result); 
 }
 
-void op_9F(void) // SHA abs, Y
+static void op_9F(void) // SHA abs, Y
 {
 	uint16_t addr = addr_abs();
 	uint8_t hi_old = addr >> 8;
@@ -471,7 +476,7 @@ void op_9F(void) // SHA abs, Y
 	sha_exec(ind_addr, hi_old);
 }
 
-void op_93(void) // SHA (ind), Y
+static void op_93(void) // SHA (ind), Y
 {
 	uint8_t pt_base = read_mem(cpu.PC++);
 	uint8_t lower = read_mem(pt_base);
@@ -481,7 +486,7 @@ void op_93(void) // SHA (ind), Y
 	sha_exec(addr_ret, higher);
 }
 
-void op_9E(void) // SHX abs, Y
+static void op_9E(void) // SHX abs, Y
 {
 	uint16_t addr = addr_abs();
 	uint8_t hi_old = addr >> 8;
@@ -491,7 +496,7 @@ void op_9E(void) // SHX abs, Y
 	write_mem(ind_addr, result); 
 }
 
-void op_9C(void) // SHY abs, X
+static void op_9C(void) // SHY abs, X
 {
 	uint16_t addr = addr_abs();
 	uint8_t hi_old = addr >> 8;
@@ -504,7 +509,7 @@ void op_9C(void) // SHY abs, X
 
 // SLO family
 
-void slo_exec(uint16_t addr)
+static void slo_exec(uint16_t addr)
 {
 	uint8_t oper = read_mem(addr);
 	cpu.C = oper >> 7;
@@ -515,43 +520,43 @@ void slo_exec(uint16_t addr)
 	cpu.A = res;
 }
 
-void op_07(void) // SLO zpg
+static void op_07(void) // SLO zpg
 {
 	uint16_t addr = read_mem(cpu.PC++);
 	slo_exec(addr);	
 }
 
-void op_17(void) // SLO zpg, X
+static void op_17(void) // SLO zpg, X
 {
 	uint16_t addr = (read_mem(cpu.PC++) + cpu.X) & 0xFF;
 	slo_exec(addr);
 }
 
-void op_0F(void) // SLO abs
+static void op_0F(void) // SLO abs
 {
 	uint16_t addr = addr_abs();
 	slo_exec(addr);
 }
 
-void op_1F(void) // SLO abs, X
+static void op_1F(void) // SLO abs, X
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.X);
 	slo_exec(addr);
 }
 
-void op_1B(void) // SLO abs, Y
+static void op_1B(void) // SLO abs, Y
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.Y);
 	slo_exec(addr);
 }
 
-void op_03(void) // SLO (ind, X)
+static void op_03(void) // SLO (ind, X)
 {
 	uint16_t addr = addr_indexed_indirect();
 	slo_exec(addr);
 }
 
-void op_13(void) // SLO (ind), Y
+static void op_13(void) // SLO (ind), Y
 {
 	uint16_t addr = addr_indirect_indexed_penless();
 	slo_exec(addr);
@@ -560,7 +565,7 @@ void op_13(void) // SLO (ind), Y
 
 // SRE family
 
-void sre_exec(uint16_t addr)
+static void sre_exec(uint16_t addr)
 {
 	uint8_t oper = read_mem(addr);
 	cpu.C = oper & 0x01;
@@ -571,49 +576,49 @@ void sre_exec(uint16_t addr)
 	cpu.A = res;
 }
 
-void op_47(void) // SRE zpg
+static void op_47(void) // SRE zpg
 {
 	uint16_t addr = read_mem(cpu.PC++);
 	sre_exec(addr);	
 }
 
-void op_57(void) // SRE zpg, X
+static void op_57(void) // SRE zpg, X
 {
 	uint16_t addr = (read_mem(cpu.PC++) + cpu.X) & 0xFF;
 	sre_exec(addr);
 }
 
-void op_4F(void) // SRE abs
+static void op_4F(void) // SRE abs
 {
 	uint16_t addr = addr_abs();
 	sre_exec(addr);
 }
 
-void op_5F(void) // SRE abs, X
+static void op_5F(void) // SRE abs, X
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.X);
 	sre_exec(addr);
 }
 
-void op_5B(void) // SRE abs, Y
+static void op_5B(void) // SRE abs, Y
 {
 	uint16_t addr = addr_abs_ind_penless(cpu.Y);
 	sre_exec(addr);
 }
 
-void op_43(void) // SRE (ind, X)
+static void op_43(void) // SRE (ind, X)
 {
 	uint16_t addr = addr_indexed_indirect();
 	sre_exec(addr);
 }
 
-void op_53(void) // SRE (ind), Y
+static void op_53(void) // SRE (ind), Y
 {
 	uint16_t addr = addr_indirect_indexed_penless();
 	sre_exec(addr);
 }
 
-void op_9B(void) // TAS abs, Y
+static void op_9B(void) // TAS abs, Y
 {
 	uint16_t addr = addr_abs();
 	uint8_t hi_old = addr >> 8;
@@ -627,7 +632,7 @@ void op_9B(void) // TAS abs, Y
 	write_mem(ind_addr, result);
 }
 
-void op_EB(void) // USBC imm
+static void op_EB(void) // USBC imm
 {
 	uint16_t addr = cpu.PC++;
 	sbc_exec(addr);

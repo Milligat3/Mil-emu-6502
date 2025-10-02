@@ -3,147 +3,25 @@
 #include <raylib.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-
-#define MEM_SIZE 0x10000
-#define PROG_START 0x8000
-#define VID_MEM 0x200
-typedef struct 
-{
-	uint8_t A, X, Y, SP;
-	uint16_t PC;
-	uint16_t cycles;
-	union {
-        uint8_t flags;
-        struct {
-            uint8_t C : 1;  
-            uint8_t Z : 1;  
-            uint8_t I : 1;  
-            uint8_t D : 1;  
-            uint8_t B : 1;  
-            uint8_t U : 1;  
-            uint8_t V : 1;  
-            uint8_t N : 1; 
-        };
-	};
-	bool triggered_brk;
-}CPU;
-
-typedef struct
-{
-	bool is_ready;
-	bool was_triggered;
-	Color pixels[32*32];
-}So_called_PPU;
-
-
-uint8_t prg_rom[4][0x4000];
-uint8_t prg_bank_select = 0;
-
-uint8_t memory[MEM_SIZE];
-CPU cpu;
-So_called_PPU PPU = {0};
-
-Color col_table[16] = {BLACK, WHITE, RED, (Color){0, 255, 255, 255}, PURPLE, GREEN, BLUE, YELLOW, 
-						ORANGE, BROWN, (Color){255, 120, 120, 255}, (Color){100, 100, 100, 255}, GRAY, (Color){120, 255, 120, 255}, (Color){120, 120, 255, 255}, (Color){200, 200, 200, 255}};
-
-
-void init_cpu(void)
-{
-	cpu.A = 0;
-	cpu.X = 0;
-	cpu.Y = 0;
-	cpu.flags = 0x24;
-	cpu.SP = 0xFF;
-	cpu.PC = PROG_START;
-	cpu.cycles = 7;
-	cpu.triggered_brk = false;
-}
-
-#include "opcodesNesTest.c"
-#include "il_opc.c"
-void init_mem(void)
-{
-	// memset(memory, 0, MEM_SIZE);
-	write_mem(0xFFFA, 0x00);
-	write_mem(0xFFFB, 0x80);
-	write_mem(0xFFFC, 0x00);
-	write_mem(0xFFFD, 0x80);
-	write_mem(0xFFFE, 0x00);
-	write_mem(0xFFFF, 0x80);
-}
-
-
-int load_bin(char* filename)
-{
-	FILE* binary = fopen(filename, "rb");
-	fseek(binary, 0, SEEK_END);
-	long f_size = ftell(binary);
-	fseek(binary, 0, SEEK_SET);
-	
-	// if(f_size + PROG_START > 0xC000)
-	// {
-	// 	fprintf(stderr, "File is too big.\n");
-	// 	fclose(binary);
-	// 	exit(1);
-	// }
-	// size_t read = fread(&memory[PROG_START], 1, f_size, binary);
-	// if(read != f_size)
-	// {
-	// 	fprintf(stderr, "Read error: expected %ld bytes, got %zu\n", f_size, read);
-	// 	fclose(binary);
-	// 	return 0;
-	// }
-	for(int i = 0; i < 4; i++)
-	{
-		fread(prg_rom[i], 1, 0x4000, binary);
-	}
-	// fread(memory + 0x801, 1, f_size, binary);
-	fclose(binary);
-	printf("Loaded %ld bytes at $%04X\n", f_size, PROG_START);
-	return 1;
-}
+#include "6502cpu.h"
+#include "memory.h"
+#include "opcodes.h"
+#include "socalledppu.h"
+#include "opcodes_illegal.h"
 
 
 
-void exec_opcode(FILE* log)
-{
-	// memory[0xFE] = rand() & 0xFF;
-	// uint16_t old_PC = cpu.PC;
-	uint8_t opcode = read_mem(cpu.PC++);
-	// fprintf(log, "%04X %02X %02X %02X A: %02X X: %02X Y: %02X SP: %02X P: %02X Cyc: %d\n", 
-	// 	old_PC, opcode, read_mem(old_PC + 1), read_mem(old_PC + 2), 
-	// 	cpu.A, cpu.X, cpu.Y, cpu.SP, cpu.flags, cpu.cycles);
-	// // for(int i = 0; i < 16; i++)
-	// 	fprintf(log, "%02X ", read_mem(0x700 + i));
-	// fprintf(log, "\n");
-	
-	op_hand[opcode]();
-	cpu.cycles += op_cyc[opcode];
-}
+
+
+
+
+
 
 const int w_size = 640;
 const int cell_size = 20;
 
 
-
-void DrawScreen(RenderTexture2D *text)
-{
-	// printf("Updating\n");
-	
-	for(int y = 0; y < 32; y++)
-	{
-		for(int x = 0; x < 32; x++)
-		{
-			PPU.pixels[y*32 + x] = col_table[read_mem(VID_MEM + y*32 + x) & 0xF];
-			// PPU.pixels[y*32 + x] = (Color){.r = read_mem(VID_MEM + y*32 + x), .b = read_mem(VID_MEM + y*32 + x), .a = 255};
-		}	
-	}
-	UpdateTexture(text->texture, PPU.pixels);
-	PPU.is_ready = false;
-
-}
 
 
 void DrawDebug(void)

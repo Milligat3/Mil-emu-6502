@@ -3,3 +3,4 @@
 *.a65
 /examples/*.bin
 *.exe
+*.bin
