@@ -4,3 +4,6 @@
 /examples/*.bin
 *.exe
 *.bin
+*.o
+emu
+*.log

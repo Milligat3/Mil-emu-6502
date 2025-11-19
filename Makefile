@@ -1,12 +1,8 @@
-COMPILER_PATH := D:/ProgrStuff/raylib/w64devkit/bin
-CC := $(COMPILER_PATH)/gcc.exe
-TARGET := emu.exe
+CC := gcc
+TARGET := emu
 
-# Проверьте этот путь!
-RAYLIB_PATH := D:/ProgrStuff/raylib/raylib
-
-CFLAGS := -std=c99 -Wall -I$(RAYLIB_PATH)/src
-LDFLAGS := -L$(RAYLIB_PATH)/src -lraylib -lwinmm -lgdi32 -lopengl32 -static
+CFLAGS := -std=c99 -Wall 
+LDFLAGS :=  -lraylib -lm 
 
 all: $(TARGET)
 
