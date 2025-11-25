@@ -1,16 +1,13 @@
 CompileFlags:
   Add:  
     - -std=c99  
-    - -Id:/ProgrStuff/raylib/raylib/src  
     - -Wall
     - -Iincludes
-    - -Ld:/ProgrStuff/raylib/raylib/src/libraylib.a
     - -lraylib
-    - -lopengl32
-    - -lgdi32
+    - -lm
 Diagnostics:  
   ClangTidy:  
     Checks: "bugprone-*, performance-*"
 Remove: 
     - "-xobjective-c++-header"
-    - "-xobjective-c++"        
+    - "-xobjective-c++"

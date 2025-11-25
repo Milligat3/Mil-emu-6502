@@ -1,0 +1,68 @@
+@def scr_1 $10
+@def scr_2 $11
+
+PSH 3
+WRD scr_2
+
+PSH 0
+WRD scr_1
+
+PSH 3
+PSH 0
+
+main:
+        WRITE()
+        DRAW()
+        JSR WAIT
+        JMP main
+HLT
+
+WAIT:
+ASM
+{
+        lda #$FF
+        in_loop:
+                ldy #$8F
+        loop:
+                nop
+                nop
+                nop
+                dey
+                beq end
+                jmp loop
+        end:
+        sec
+        sbc #1
+        beq ret
+        jmp in_loop
+        ret:
+        rts
+}
+
+@macro WRITE()
+        PSH 0
+        OVR
+        RDD scr_1
+        ADD
+        ADD 32
+        SUB 1
+        AND $1F
+        RDD scr_2
+        
+        WRD
+
+        OVR
+        OVR
+        RDD scr_1
+        ADD
+
+        RDD scr_2
+        
+        WRD
+        INC
+        AND $1F
+@macro_end
+@macro DRAW()
+        PSH 1
+        WRD $2001
+@macro_end
